@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#FF0A0C11</color>
+    <color name="surface">#FF141824</color>
+    <color name="surface2">#FF1C2130</color>
+    <color name="stroke">#FF262C3C</color>
+    <color name="text_primary">#FFF2F4F8</color>
+    <color name="text_muted">#FF8C93A6</color>
+    <color name="mint">#FF6EE7B7</color>
+    <color name="violet">#FFA78BFA</color>
+    <color name="amber">#FFFBBF24</color>
+    <color name="danger">#FFF87171</color>
+    <color name="icon_bg">#FF101426</color>
+</resources>

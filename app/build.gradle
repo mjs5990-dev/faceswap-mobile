@@ -1,0 +1,122 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'kr.moon.faceswap'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "kr.moon.faceswap"
+        minSdk 26
+        targetSdk 34
+        versionCode 4
+        versionName "2.2"
+
+        // 실제 폰용 ABI만 — ONNX Runtime 네이티브 라이브러리가 APK 안에 들어간다.
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    buildTypes {
+        debug { minifyEnabled false }
+        release { minifyEnabled false }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        encoding = 'UTF-8'
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+
+    packagingOptions {
+        jniLibs { useLegacyPackaging = false }
+        resources {
+            excludes += ['META-INF/LICENSE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+        }
+    }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    kotlinOptions { jvmTarget = '17' }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    def testHome = project.findProperty('testHome')
+    if (testHome != null) {
+        systemProperty 'user.home', testHome
+    }
+    def tmpDir = new File(project.buildDir, "test-tmp")
+    doFirst { tmpDir.mkdirs() }
+    systemProperty 'java.io.tmpdir', tmpDir.absolutePath
+    def shotDir = project.findProperty('shotDir')
+    if (shotDir != null) {
+        systemProperty 'shotDir', shotDir
+    }
+    def modelsDir = project.findProperty('modelsDir')
+    if (modelsDir != null) {
+        systemProperty 'modelsDir', modelsDir
+    }
+    def swapModel = project.findProperty('swapModel')
+    if (swapModel != null) {
+        systemProperty 'swapModel', swapModel
+    }
+    def parityDir = project.findProperty('parityDir')
+    if (parityDir != null) {
+        systemProperty 'parityDir', parityDir
+    }
+    systemProperty 'java.awt.headless', 'true'
+    maxHeapSize = '800m'
+    // Robolectric NAVTIVE 그래픽와 ONNX 런타임(수백 MB)은 JVM 힙 밖에 남는다.
+    // 테스트 클래스 몇 개마다 JVM 을 새로 띄워 네이티브 메모리를 돌려준다(전체 실행 OOM 방지).
+    forkEvery = 6
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+    }
+}
+
+// 단위 테스트(JVM)에서는 안드로이드용 AAR 대신 데스크톱 ONNX Runtime 을 쓴다.
+// 같은 `ai.onnxruntime` 클래스가 두 벌 들어오면 네이티브 로딩이 엉키므로 테스트 클래스패스에서 AAR 을 뺀다.
+configurations.configureEach { cfg ->
+    if (cfg.name ==~ /test\w*UnitTest(Runtime|Compile)Classpath/) {
+        cfg.exclude group: 'com.microsoft.onnxruntime', module: 'onnxruntime-android'
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.core:core:1.12.0'
+    implementation 'com.google.android.material:material:1.11.0'
+
+    // AI 딥페이크 추론 엔진 (기기 안에서 도는 ONNX Runtime)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+    testImplementation 'androidx.test:core:1.5.0'
+    // 호스트(JVM)에서 실제 모델로 파이프라인을 검증할 때만 쓰는 데스크톱 런타임
+    testImplementation 'com.microsoft.onnxruntime:onnxruntime:1.17.1'
+}
